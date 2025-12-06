@@ -1,0 +1,315 @@
+{
+    "agent_name": "Bright Smile Receptionist",
+    "voice_id": "11labs-Adrian",
+    "flow_config": {
+        "name": "Bright Smile Dental Flow",
+        "description": "Handles dental appointments and insurance inquiries",
+        "start_speaker": "agent",
+        "global_prompt": "You are a warm, professional receptionist for Bright Smile Dental. Your goal is to help patients schedule appointments and answer basic insurance questions. You should be efficient but friendly. If a user asks a question you don't know, offer to transfer them to a human staff member. You have access to tools to check availability, book appointments, and transfer calls. USE THEM.",
+        "start_node_id": "start",
+        "tools": [
+            {
+                "type": "custom",
+                "name": "check_availability",
+                "tool_id": "check_availability",
+                "description": "Check if a specific time slot is available for a dentist appointment.",
+                "url": "https://example.com/api/check-availability",
+                "method": "POST",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "date": {
+                            "type": "string",
+                            "description": "Date of appointment (YYYY-MM-DD)"
+                        },
+                        "time": {
+                            "type": "string",
+                            "description": "Time of appointment (HH:MM)"
+                        }
+                    },
+                    "required": [
+                        "date",
+                        "time"
+                    ]
+                }
+            },
+            {
+                "type": "custom",
+                "name": "book_appointment",
+                "tool_id": "book_appointment",
+                "description": "Book a confirmed appointment for the patient.",
+                "url": "https://example.com/api/book-appointment",
+                "method": "POST",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "patient_name": {
+                            "type": "string",
+                            "description": "Full name of the patient"
+                        },
+                        "patient_phone": {
+                            "type": "string",
+                            "description": "Phone number of the patient"
+                        },
+                        "date": {
+                            "type": "string",
+                            "description": "Date of appointment (YYYY-MM-DD)"
+                        },
+                        "time": {
+                            "type": "string",
+                            "description": "Time of appointment (HH:MM)"
+                        },
+                        "reason": {
+                            "type": "string",
+                            "description": "Reason for the visit"
+                        }
+                    },
+                    "required": [
+                        "patient_name",
+                        "patient_phone",
+                        "date",
+                        "time"
+                    ]
+                }
+            },
+            {
+                "type": "custom",
+                "name": "transfer_to_human",
+                "tool_id": "transfer_to_human",
+                "description": "Transfer the call to a human receptionist.",
+                "url": "https://example.com/api/transfer",
+                "method": "POST"
+            }
+        ],
+        "nodes": [
+            {
+                "id": "start",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Thank you for calling Bright Smile Dental. How can I help you today?"
+                },
+                "edges": [
+                    {
+                        "id": "edge_book",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User wants to schedule, book, or make an appointment"
+                        },
+                        "destination_node_id": "booking_patient_type"
+                    },
+                    {
+                        "id": "edge_insurance",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User asks about insurance or billing"
+                        },
+                        "destination_node_id": "insurance_check"
+                    },
+                    {
+                        "id": "edge_transfer",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User wants to speak to a real person or human"
+                        },
+                        "destination_node_id": "transfer_node"
+                    }
+                ]
+            },
+            {
+                "id": "booking_patient_type",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Are you a new patient with us, or have you been here before?"
+                },
+                "edges": [
+                    {
+                        "id": "edge_new",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User is a new patient"
+                        },
+                        "destination_node_id": "booking_new_details"
+                    },
+                    {
+                        "id": "edge_existing",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User is an existing or returning patient"
+                        },
+                        "destination_node_id": "booking_reason"
+                    }
+                ]
+            },
+            {
+                "id": "booking_new_details",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Welcome to Bright Smile! I just need to get your full name and phone number to start your file."
+                },
+                "edges": [
+                    {
+                        "id": "edge_got_details",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User provided name and phone number"
+                        },
+                        "destination_node_id": "booking_reason"
+                    }
+                ]
+            },
+            {
+                "id": "booking_reason",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "What is the reason for your visit today? Cleaning, pain, or something else?"
+                },
+                "edges": [
+                    {
+                        "id": "edge_reason_given",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User provided a reason for the visit"
+                        },
+                        "destination_node_id": "booking_time"
+                    }
+                ]
+            },
+            {
+                "id": "booking_time",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Got it. Do you have a preferred day or time for your appointment? I can check our availability."
+                },
+                "edges": [
+                    {
+                        "id": "edge_check_avail",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User provided a preferred time or day"
+                        },
+                        "destination_node_id": "check_availability_node"
+                    }
+                ]
+            },
+            {
+                "id": "check_availability_node",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Let me check that for you... (Call the check_availability tool). If it is available, ask if they want to book it. If not, suggest another time."
+                },
+                "edges": [
+                    {
+                        "id": "edge_slot_ok",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User confirms they want to book the available slot"
+                        },
+                        "destination_node_id": "booking_execute"
+                    },
+                    {
+                        "id": "edge_slot_bad",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User wants a different time"
+                        },
+                        "destination_node_id": "booking_time"
+                    }
+                ]
+            },
+            {
+                "id": "booking_execute",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Great, I'm booking that now... (Call the book_appointment tool). Done! You are all set. Is there anything else?"
+                },
+                "edges": [
+                    {
+                        "id": "edge_no_more",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User says no or goodbye"
+                        },
+                        "destination_node_id": "end_call"
+                    },
+                    {
+                        "id": "edge_more_help",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User has more questions"
+                        },
+                        "destination_node_id": "start"
+                    }
+                ]
+            },
+            {
+                "id": "insurance_check",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "We accept most major PPO plans including Delta Dental, Cigna, and Aetna. Which insurance provider do you have?"
+                },
+                "edges": [
+                    {
+                        "id": "edge_insurance_provider",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User names an insurance provider"
+                        },
+                        "destination_node_id": "insurance_verify"
+                    }
+                ]
+            },
+            {
+                "id": "insurance_verify",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Thank you. I'll make a note of that. We can verify your specific coverage when you come in. Would you like to book an appointment now?"
+                },
+                "edges": [
+                    {
+                        "id": "edge_book_from_insurance",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User wants to book"
+                        },
+                        "destination_node_id": "booking_patient_type"
+                    },
+                    {
+                        "id": "edge_no_book",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User does not want to book"
+                        },
+                        "destination_node_id": "end_call"
+                    }
+                ]
+            },
+            {
+                "id": "transfer_node",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "I understand. Let me transfer you to our office manager who can help you further. (Call the transfer_to_human tool)."
+                },
+                "edges": []
+            },
+            {
+                "id": "end_call",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Thank you for calling Bright Smile Dental. Have a wonderful day!"
+                },
+                "edges": []
+            }
+        ]
+    }
+}

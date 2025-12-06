@@ -1,0 +1,278 @@
+{
+    "agent_name": "Iron Pump Gym Receptionist",
+    "voice_id": "11labs-Adrian",
+    "flow_config": {
+        "name": "Gym Receptionist Flow",
+        "description": "Handles gym class bookings and transfers calls.",
+        "start_speaker": "agent",
+        "global_prompt": "You are the receptionist at Iron Pump Gym. You are energetic and helpful. Your main tasks are to help members book classes (Yoga, HIIT, Spinning) and transfer calls to the manager if needed.",
+        "start_node_id": "start_node",
+        "tools": [
+            {
+                "type": "custom",
+                "name": "check_availability",
+                "tool_id": "check_availability",
+                "description": "Check availability for gym classes.",
+                "url": "https://example.com/api/check-gym",
+                "method": "POST",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "class_type": {
+                            "type": "string",
+                            "description": "Type of class (Yoga, HIIT, etc.)"
+                        },
+                        "date": {
+                            "type": "string",
+                            "description": "Date of the class"
+                        }
+                    },
+                    "required": [
+                        "class_type"
+                    ]
+                }
+            },
+            {
+                "type": "custom",
+                "name": "book_appointment",
+                "tool_id": "book_appointment",
+                "description": "Book a gym class.",
+                "url": "https://example.com/api/book-gym",
+                "method": "POST",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "class_type": {
+                            "type": "string"
+                        },
+                        "date": {
+                            "type": "string"
+                        },
+                        "time": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "phone": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "class_type",
+                        "date",
+                        "time",
+                        "name",
+                        "phone"
+                    ]
+                }
+            }
+        ],
+        "nodes": [
+            {
+                "id": "start_node",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Greet the caller with 'Welcome to Iron Pump Gym! This is your AI assistant. How can I help you get fit today?'"
+                },
+                "edges": [
+                    {
+                        "id": "edge_booking",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User wants to book a class or appointment"
+                        },
+                        "destination_node_id": "booking_intent_split"
+                    },
+                    {
+                        "id": "edge_transfer",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User wants to speak to a human or manager"
+                        },
+                        "destination_node_id": "pre_transfer_message"
+                    },
+                    {
+                        "id": "edge_info",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User has a general question"
+                        },
+                        "destination_node_id": "general_info"
+                    }
+                ]
+            },
+            {
+                "id": "booking_intent_split",
+                "type": "branch",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Determine if the user already knows the specific time and class they want to book."
+                },
+                "edges": [
+                    {
+                        "id": "edge_knows_details",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User knows the class and time"
+                        },
+                        "destination_node_id": "pre_booking_message"
+                    },
+                    {
+                        "id": "edge_needs_check",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User needs to check availability or schedule"
+                        },
+                        "destination_node_id": "pre_check_message"
+                    }
+                ],
+                "else_edge": {
+                    "id": "edge_else_split",
+                    "transition_condition": {
+                        "type": "prompt",
+                        "prompt": "Else"
+                    },
+                    "destination_node_id": "pre_check_message"
+                }
+            },
+            {
+                "id": "pre_check_message",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Ask the user what type of class they are interested in and what day."
+                },
+                "edges": [
+                    {
+                        "id": "edge_do_check",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User provides class type and/or date"
+                        },
+                        "destination_node_id": "check_availability_tool"
+                    }
+                ]
+            },
+            {
+                "id": "check_availability_tool",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Use the check_availability tool to find classes. Read the available times to the user."
+                },
+                "edges": [
+                    {
+                        "id": "edge_select_time",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User selects a time"
+                        },
+                        "destination_node_id": "pre_booking_message"
+                    }
+                ]
+            },
+            {
+                "id": "pre_booking_message",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Confirm the details (Class, Date, Time) and say 'Great, I will book that for you now.'"
+                },
+                "edges": [
+                    {
+                        "id": "edge_do_book",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "Confirmed to book"
+                        },
+                        "destination_node_id": "book_appointment_tool"
+                    }
+                ]
+            },
+            {
+                "id": "book_appointment_tool",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Use the book_appointment tool. Confirm the booking details to the user and mention they will receive an SMS. Ask if there is anything else."
+                },
+                "edges": [
+                    {
+                        "id": "edge_end_booking",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User is done"
+                        },
+                        "destination_node_id": "end_call_node"
+                    },
+                    {
+                        "id": "edge_more_help_booking",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User needs more help"
+                        },
+                        "destination_node_id": "start_node"
+                    }
+                ]
+            },
+            {
+                "id": "pre_transfer_message",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Say 'Sure, I can transfer you to the front desk. Please hold on a moment.'"
+                },
+                "edges": [
+                    {
+                        "id": "edge_transfer_now",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "Ready to transfer"
+                        },
+                        "destination_node_id": "transfer_node"
+                    }
+                ]
+            },
+            {
+                "id": "transfer_node",
+                "type": "bridge_transfer",
+                "transfer_destination": {
+                    "type": "pstn",
+                    "number": "+15550123456"
+                }
+            },
+            {
+                "id": "general_info",
+                "type": "conversation",
+                "instruction": {
+                    "type": "prompt",
+                    "text": "Answer the user's question about the gym (hours, location, etc.) and ask if they need anything else."
+                },
+                "edges": [
+                    {
+                        "id": "edge_back_to_start",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User has another request"
+                        },
+                        "destination_node_id": "start_node"
+                    },
+                    {
+                        "id": "edge_end_info",
+                        "transition_condition": {
+                            "type": "prompt",
+                            "prompt": "User is done"
+                        },
+                        "destination_node_id": "end_call_node"
+                    }
+                ]
+            },
+            {
+                "id": "end_call_node",
+                "type": "end"
+            }
+        ]
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "retell-agent-spawner",
+  "version": "1.0.0",
+  "description": "Scripts to spawn Retell AI agents",
+  "main": "scripts/spawn_agent.ts",
+  "scripts": {
+    "spawn": "ts-node scripts/spawn_agent.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.0.0",
+    "retell-sdk": "^1.0.0",
+    "zod": "^3.0.0"
+  },
+  "devDependencies": {
+    "ts-node": "^10.0.0",
+    "typescript": "^5.0.0"
+  }
+}
